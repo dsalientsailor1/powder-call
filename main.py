@@ -78,7 +78,7 @@ async def handle_incoming_call(request: Request):
     xml_data = f"""<?xml version="1.0" encoding="UTF-8"?>
 <Response>
     <Connect>
-        <Stream url="{ws_url}" />
+        <Stream url="{ws_url}" bidirectionalMode="rtp" bidirectionalCodec="PCMU" bidirectionalSamplingRate="8000" />
     </Connect>
 </Response>"""
     
@@ -109,29 +109,10 @@ def sts_connect():
     return sts_ws
 
 
-
-def sts_connect():
-    api_key = os.getenv("DEEPGRAM_API_KEY")
-    if not api_key:
-        raise Exception("DEEPGRAM_API_KEY not found")
-
-    sts_ws = websockets.connect(
-        "wss://agent.deepgram.com/v1/agent/converse",
-        subprotocols=["token", api_key]
-    )
-    return sts_ws
-
-
-# def load_config():
-#     with open("config.json", "r") as f:
-#         return json.load(f)
-
-
 async def handle_barge_in(decoded, twilio_ws, streamsid):
     if decoded.get("type") == "UserStartedSpeaking":
         clear_message = {
-            "event": "clear",
-            "stream_id": streamsid
+            "event": "clear"
         }
         await twilio_ws.send_text(json.dumps(clear_message))
         print("Sent clear event to Telnyx")
@@ -279,7 +260,6 @@ async def sts_receiver(sts_ws, twilio_ws, call_context_queue):
             chunk = raw_mulaw[i:i+CHUNK_SIZE]
             media_message = {
                 "event": "media",
-                "stream_id": streamsid,
                 "media": {"payload": base64.b64encode(chunk).decode("ascii")}
             }
             await twilio_ws.send_text(json.dumps(media_message))
@@ -388,9 +368,6 @@ async def websocket_endpoint(websocket: WebSocket):
 
 
 
-# Run FastAPI app
-if __name__ == "__main__":
-    uvicorn.run("main:app", host="0.0.0.0", port=5000, reload=False)
 def should_log_transcript(call_control_id: Optional[str], role: Optional[str], transcript_text: str) -> bool:
     if not transcript_text:
         return False
@@ -430,3 +407,8 @@ async def trigger_telnyx_hangup(call_control_id: Optional[str]) -> None:
         transcript_logger.info(f"Issued Telnyx hangup for call {call_control_id}")
     except httpx.HTTPError as exc:
         transcript_logger.error(f"Failed Telnyx hangup for call {call_control_id}: {exc}")
+
+
+# Run FastAPI app
+if __name__ == "__main__":
+    uvicorn.run("main:app", host="0.0.0.0", port=5000, reload=False)
