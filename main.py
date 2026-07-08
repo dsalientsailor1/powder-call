@@ -131,10 +131,10 @@ async def handle_barge_in(decoded, twilio_ws, streamsid):
     if decoded.get("type") == "UserStartedSpeaking":
         clear_message = {
             "event": "clear",
-            "stream_id": streamsid,
-            "streamSid": streamsid
+            "stream_id": streamsid
         }
         await twilio_ws.send_text(json.dumps(clear_message))
+        print("Sent clear event to Telnyx")
 
 
 async def execute_function_call(func_name, arguments):
@@ -277,11 +277,13 @@ async def sts_receiver(sts_ws, twilio_ws, call_context_queue):
         media_message = {
             "event": "media",
             "stream_id": streamsid,
-            "streamSid": streamsid,
             "media": {"payload": base64.b64encode(raw_mulaw).decode("ascii")}
         }
 
         await twilio_ws.send_text(json.dumps(media_message))
+        # Log that we are sending audio back to the caller
+        if len(raw_mulaw) > 0:
+            print(f"Sent {len(raw_mulaw)} bytes of audio to Telnyx")
 
 
 async def twilio_receiver(twilio_ws, audio_queue, call_context_queue):
