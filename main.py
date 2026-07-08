@@ -9,7 +9,8 @@ import httpx
 import uvicorn
 import websockets
 from dotenv import load_dotenv
-from fastapi import Body, FastAPI, WebSocket, WebSocketDisconnect
+from fastapi import Body, FastAPI, WebSocket, WebSocketDisconnect, Request
+from fastapi.responses import HTMLResponse
 from pydantic import BaseModel
 
 from config import config
@@ -61,6 +62,27 @@ async def shutdown_event():
 @app.api_route("/healthz", methods=["GET", "HEAD"])
 async def health():
     return {"status": "ok"}
+
+
+@app.api_route("/incoming-call", methods=["GET", "POST"])
+async def handle_incoming_call(request: Request):
+    """
+    Returns the TeXML/TwiML required to connect the active phone call 
+    to our WebSocket endpoint.
+    """
+    # Build the WebSocket URL dynamically based on the incoming request
+    host = request.headers.get("host", request.url.hostname)
+    scheme = "wss" if request.headers.get("x-forwarded-proto", request.url.scheme) == "https" else "ws"
+    ws_url = f"{scheme}://{host}/twilio"
+    
+    xml_data = f"""<?xml version="1.0" encoding="UTF-8"?>
+<Response>
+    <Connect>
+        <Stream url="{ws_url}" />
+    </Connect>
+</Response>"""
+    
+    return HTMLResponse(content=xml_data, media_type="application/xml")
 
 
 
