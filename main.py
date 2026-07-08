@@ -128,9 +128,10 @@ def sts_connect():
 
 
 async def handle_barge_in(decoded, twilio_ws, streamsid):
-    if decoded["type"] == "UserStartedSpeaking":
+    if decoded.get("type") == "UserStartedSpeaking":
         clear_message = {
             "event": "clear",
+            "stream_id": streamsid,
             "streamSid": streamsid
         }
         await twilio_ws.send_text(json.dumps(clear_message))
@@ -232,7 +233,7 @@ def get_call_control_id_for_stream(stream_id: Optional[str]) -> Optional[str]:
 async def handle_text_message(decoded, twilio_ws, sts_ws, streamsid):
     await handle_barge_in(decoded, twilio_ws, streamsid)
 
-    if decoded["type"] == "FunctionCallRequest":
+    if decoded.get("type") == "FunctionCallRequest":
         await handle_function_call_request(decoded, sts_ws, streamsid)
 
 
@@ -276,6 +277,7 @@ async def sts_receiver(sts_ws, twilio_ws, call_context_queue):
         media_message = {
             "event": "media",
             "stream_id": streamsid,
+            "streamSid": streamsid,
             "media": {"payload": base64.b64encode(raw_mulaw).decode("ascii")}
         }
 
@@ -366,6 +368,13 @@ async def websocket_endpoint(websocket: WebSocket):
             [sender_task, receiver_task, twilio_task],
             return_when=asyncio.FIRST_COMPLETED
         )
+        for task in done:
+            try:
+                task.result()
+            except Exception as e:
+                print(f"Task crashed with exception: {e}")
+                import traceback
+                traceback.print_exc()
         for task in pending:
             task.cancel()
         await websocket.close()
