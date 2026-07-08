@@ -1,0 +1,21 @@
+[[source]]
+url = "https://pypi.org/simple"
+verify_ssl = true
+name = "pypi"
+
+[packages]
+requests = "*"
+urllib3 = "*"
+websockets = "*"
+idna = "*"
+python-dotenv = "*"
+fastapi = "*"
+uvicorn = "*"
+openai = "*"
+asyncpg = "*"
+httpx = "*"
+
+[dev-packages]
+
+[requires]
+python_version = "3.12"
