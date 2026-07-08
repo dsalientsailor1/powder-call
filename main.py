@@ -131,7 +131,7 @@ async def handle_barge_in(decoded, twilio_ws, streamsid):
     if decoded.get("type") == "UserStartedSpeaking":
         clear_message = {
             "event": "clear",
-            "stream_id": streamsid
+            "streamSid": streamsid
         }
         await twilio_ws.send_text(json.dumps(clear_message))
         print("Sent clear event to Telnyx")
@@ -274,16 +274,19 @@ async def sts_receiver(sts_ws, twilio_ws, call_context_queue):
 
         raw_mulaw = message
 
-        media_message = {
-            "event": "media",
-            "stream_id": streamsid,
-            "media": {"payload": base64.b64encode(raw_mulaw).decode("ascii")}
-        }
-
-        await twilio_ws.send_text(json.dumps(media_message))
+        CHUNK_SIZE = 160
+        for i in range(0, len(raw_mulaw), CHUNK_SIZE):
+            chunk = raw_mulaw[i:i+CHUNK_SIZE]
+            media_message = {
+                "event": "media",
+                "streamSid": streamsid,
+                "media": {"payload": base64.b64encode(chunk).decode("ascii")}
+            }
+            await twilio_ws.send_text(json.dumps(media_message))
+            
         # Log that we are sending audio back to the caller
         if len(raw_mulaw) > 0:
-            print(f"Sent {len(raw_mulaw)} bytes of audio to Telnyx")
+            print(f"Sent {len(raw_mulaw)} bytes of audio to Telnyx (in {CHUNK_SIZE}-byte chunks)")
 
 
 async def twilio_receiver(twilio_ws, audio_queue, call_context_queue):
@@ -342,7 +345,8 @@ async def twilio_receiver(twilio_ws, audio_queue, call_context_queue):
                 chunk = inbuffer[:BUFFER_SIZE]
                 audio_queue.put_nowait(chunk)
                 inbuffer = inbuffer[BUFFER_SIZE:]
-        except WebSocketDisconnect:
+        except WebSocketDisconnect as e:
+            print(f"Telnyx WebSocket Disconnected: {e}")
             break
         except Exception as e:
             print(f"Error in Telnyx receiver: {e}")
