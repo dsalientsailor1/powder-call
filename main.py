@@ -131,7 +131,7 @@ async def handle_barge_in(decoded, twilio_ws, streamsid):
     if decoded.get("type") == "UserStartedSpeaking":
         clear_message = {
             "event": "clear",
-            "streamSid": streamsid
+            "stream_id": streamsid
         }
         await twilio_ws.send_text(json.dumps(clear_message))
         print("Sent clear event to Telnyx")
@@ -279,7 +279,7 @@ async def sts_receiver(sts_ws, twilio_ws, call_context_queue):
             chunk = raw_mulaw[i:i+CHUNK_SIZE]
             media_message = {
                 "event": "media",
-                "streamSid": streamsid,
+                "stream_id": streamsid,
                 "media": {"payload": base64.b64encode(chunk).decode("ascii")}
             }
             await twilio_ws.send_text(json.dumps(media_message))
